@@ -1,126 +1,129 @@
 import hashlib
 import json
-import re
-import time
+import os
+import urllib.parse
 
 import requests
 from bs4 import BeautifulSoup
 
-BASE = "https://forum.blackrussia.online/threads/"
+RULES_FILE = "rules.json"
+HASHES_FILE = "hashes.json"
+LOG_FILE = "updates.log"
+BASE = "https://forum.blackrussia.online"
+TIMEOUT = 30
 
-# Структура: раздел меню -> список тем (название, ссылка)
-CATEGORIES = {
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
+    "Accept": "text/html,application/xhtml+xml",
+}
+
+TOPICS = {
     "📜 Общие правила сервера": [
-        ("Общие правила серверов", BASE + "Общие-правила-серверов.312571/"),
-        ("Правила обращения в репорт", BASE + "Правила-обращения-в-репорт.185205/"),
+        ("Общие правила серверов", "/threads/Общие-правила-серверов.312571/"),
+        ("Правила обращения в репорт", "/threads/Правила-обращения-в-репорт.185205/"),
     ],
     "🛡 Администрация": [
-        ("Правила и обязанности администрации", BASE + "Правила-и-обязанности-администрации.313084/"),
+        ("Правила и обязанности администрации", "/threads/Правила-и-обязанности-администрации.313084/"),
     ],
     "👑 Лидеры": [
-        ("Правила и обязанности лидера", BASE + "Правила-и-обязанности-лидера.202392/"),
+        ("Правила и обязанности лидера", "/threads/Правила-и-обязанности-лидера.202392/"),
     ],
     "🏅 Старший состав": [
-        ("Yellow | Правила для лидера и старшего состава",
-         BASE + "yellow-Правила-для-лидера-и-старшего-состава.16286176/"),
+        ("Yellow — правила лидера и старшего состава", "/threads/yellow-Правила-для-лидера-и-старшего-состава.16286176/"),
     ],
     "🎧 Агенты поддержки": [
-        ("Правила и обязанности агентов поддержки", BASE + "Правила-и-обязанности-агентов-поддержки.6310504/"),
+        ("Правила и обязанности агентов поддержки", "/threads/Правила-и-обязанности-агентов-поддержки.6310504/"),
     ],
     "🏛 Гос. организации": [
-        ("Общие правила для гос. организаций", BASE + "Общие-правила-для-государственных-организаций.655011/"),
-        ("Правила проведения облав", BASE + "Общие-правила-проведения-облав.7546030/"),
-        ("Правила общения в рации департамента", BASE + "Правила-общения-в-рации-департамента-d.3353861/"),
-        ("Правила переводов между организациями", BASE + "Правила-переводов-между-организациями.3353841/"),
-        ("Федеральное постановление", BASE + "Федеральное-постановление.13116787/"),
+        ("Общие правила гос. организаций", "/threads/Общие-правила-для-государственных-организаций.655011/"),
+        ("Правила проведения облав", "/threads/Общие-правила-проведения-облав.7546030/"),
+        ("Правила общения в рации департамента", "/threads/Правила-общения-в-рации-департамента-d.3353861/"),
+        ("Правила переводов между организациями", "/threads/Правила-переводов-между-организациями.3353841/"),
+        ("Федеральное постановление", "/threads/Федеральное-постановление.13116787/"),
     ],
     "🔫 Криминальные организации (ОПГ)": [
-        ("Общие правила криминальных организаций", BASE + "Общие-правила-криминальных-организаций.3353981/"),
-        ("Правила ограблений и похищений", BASE + "Правила-ограблений-и-похищений.29/"),
-        ("Правила войны за бизнес", BASE + "Правила-войны-за-бизнес.3513350/"),
-        ("Правила нападения на военную часть", BASE + "Правила-нападения-на-военную-часть.185332/"),
+        ("Общие правила криминальных организаций", "/threads/Общие-правила-криминальных-организаций.3353981/"),
+        ("Правила ограблений и похищений", "/threads/Правила-ограблений-и-похищений.29/"),
+        ("Правила войны за бизнес", "/threads/Правила-войны-за-бизнес.3513350/"),
+        ("Правила нападения на военную часть", "/threads/Правила-нападения-на-военную-часть.185332/"),
     ],
 }
 
-HEADERS = {"User-Agent": "Mozilla/5.0 (Android) RulesHelperBot/1.0"}
-RULES_FILE = "rules.json"
-CHANGES_FILE = "changes.log"
 
-
-def fetch_topic(url: str) -> str | None:
-    """Скачивает первый пост темы (там всегда актуальный текст правил)."""
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=30)
-        r.raise_for_status()
-    except requests.RequestException as e:
-        print(f"[!] Не удалось скачать {url}: {e}")
-        return None
-
+def fetch_topic(path: str) -> str:
+    """Скачивает тему и вытаскивает текст постов."""
+    url = BASE + urllib.parse.quote(path)
+    r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+    r.raise_for_status()
     soup = BeautifulSoup(r.text, "html.parser")
-    post = soup.select_one("article .message-body")
-    if not post:
-        return None
-    text = post.get_text("\n")
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    posts = soup.select("article .bbWrapper") or soup.select(".bbWrapper")
+    if not posts:
+        raise ValueError("страница без постов (нет .bbWrapper)")
+    return "\n\n".join(p.get_text("\n", strip=True) for p in posts)
 
 
-def load_db() -> dict:
-    try:
-        with open(RULES_FILE, "r", encoding="utf-8") as f:
+def load_hashes() -> dict:
+    if os.path.exists(HASHES_FILE):
+        with open(HASHES_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {}
+    return {}
 
 
-def save_db(db: dict) -> None:
-    with open(RULES_FILE, "w", encoding="utf-8") as f:
-        json.dump(db, f, ensure_ascii=False, indent=2)
+def save_hashes(hashes: dict) -> None:
+    with open(HASHES_FILE, "w", encoding="utf-8") as f:
+        json.dump(hashes, f, ensure_ascii=False)
 
 
 def update_rules() -> list[str]:
-    """Обновляет rules.json. Возвращает список изменившихся тем."""
-    db = load_db()
+    """Обновляет rules.json. Возвращает список названий изменившихся тем."""
+    rules = {}
+    if os.path.exists(RULES_FILE):
+        with open(RULES_FILE, "r", encoding="utf-8") as f:
+            rules = json.load(f)
+
+    hashes = load_hashes()
     changed = []
 
-    for category, topics in CATEGORIES.items():
-        db.setdefault(category, {})
-        for title, url in topics:
-            text = fetch_topic(url)
-            if not text:
+    for cat, topics in TOPICS.items():
+        cat_data = rules.setdefault(cat, {})
+        for title, path in topics:
+            try:
+                text = fetch_topic(path)
+            except Exception as e:
+                print(f"[!] Тема «{title}»: {type(e).__name__}: {e}")
                 continue
-            new_hash = hashlib.sha256(text.encode()).hexdigest()
-            old = db[category].get(title, {})
-            if old.get("hash") != new_hash:
-                db[category][title] = {
-                    "text": text,
-                    "hash": new_hash,
-                    "updated": time.strftime("%d.%m.%Y %H:%M"),
-                    "source": url,
-                }
-                changed.append(f"{category} → {title}")
-                time.sleep(3)  # не дёргаем форум частыми запросами
 
-    for category in list(db):
-        if category not in CATEGORIES:
-            del db[category]
+            h = hashlib.md5(text.encode("utf-8")).hexdigest()
+            old = hashes.get(title)
+            if old == h and title in cat_data:
+                print(f"= Тема «{title}» — без изменений")
+                continue
 
-    save_db(db)
+            cat_data[title] = {
+                "text": text,
+                "updated": "обновлено сейчас",
+                "url": BASE + urllib.parse.quote(path),
+            }
+            hashes[title] = h
+            changed.append(title)
+            print(f"✓ Тема «{title}»: {len(text)} символов")
+            time.sleep(2)  # пауза между запросами, чтобы не злить форум
+
+    with open(RULES_FILE, "w", encoding="utf-8") as f:
+        json.dump(rules, f, ensure_ascii=False, indent=1)
+    save_hashes(hashes)
     return changed
 
 
 def log_changes(changed: list[str]) -> None:
-    if not changed:
-        return
-    stamp = time.strftime("%d.%m.%Y %H:%M:%S")
-    with open(CHANGES_FILE, "a", encoding="utf-8") as f:
-        for item in changed:
-            f.write(f"{stamp} — обновлено: {item}\n")
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        if changed:
+            f.write("Обновлены: " + ", ".join(changed) + "\n")
 
 
 if __name__ == "__main__":
-    changes = update_rules()
-    log_changes(changes)
-    if changes:
-        print("Обновлены темы:", ", ".join(changes))
-    else:
-        print("Изменений нет.")
+    changed = update_rules()
+    log_changes(changed)
+    print("Изменений нет." if not changed else "Обновлены: " + ", ".join(changed))
