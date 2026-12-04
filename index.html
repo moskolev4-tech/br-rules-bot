@@ -90,7 +90,7 @@ function tabs(id){
   document.getElementById("tabSearch").className = id==="tabSearch" ? "on" : "";
 }
 function openTopic(u){
-  if (tg && tg.openLink) { tg.openLink(u); } else { window.open(u, "_blank"); }
+  window.location.href = u;
 }
 
 function showHome(){
