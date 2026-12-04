@@ -33,6 +33,17 @@ SYNONYMS = {
 }
 
 
+def ensure_rules() -> None:
+    """Если rules.json нет — качаем правила с форума прямо при старте."""
+    if os.path.exists(RULES_FILE):
+        return
+    from parser import update_rules, log_changes
+    print("rules.json не найден — скачиваем правила с форума...")
+    changed = update_rules()
+    log_changes(changed)
+    print("Готово, скачаны темы:", len(changed))
+
+
 def load_rules() -> dict:
     with open(RULES_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -50,7 +61,8 @@ def build_index() -> list[dict]:
     return entries
 
 
-INDEX = build_index() if os.path.exists(RULES_FILE) else []
+ensure_rules()
+INDEX = build_index()
 
 
 def chunks(text: str, size: int) -> list[str]:
