@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import time
 import urllib.parse
 
 import requests
@@ -13,10 +14,11 @@ BASE = "https://forum.blackrussia.online"
 TIMEOUT = 30
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
-    "Accept": "text/html,application/xhtml+xml",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Encoding": "gzip, deflate, br",
 }
 
 TOPICS = {
@@ -51,17 +53,37 @@ TOPICS = {
     ],
 }
 
+# Варианты разметки XenForo — перебираем по очереди, пока не найдём посты
+SELECTORS = [
+    ".bbWrapper",
+    "article .message-body",
+    ".message-body",
+    ".messageText",
+    "article",
+]
+
 
 def fetch_topic(path: str) -> str:
-    """Скачивает тему и вытаскивает текст постов."""
     url = BASE + urllib.parse.quote(path)
     r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
     r.raise_for_status()
     soup = BeautifulSoup(r.text, "html.parser")
-    posts = soup.select("article .bbWrapper") or soup.select(".bbWrapper")
-    if not posts:
-        raise ValueError("страница без постов (нет .bbWrapper)")
-    return "\n\n".join(p.get_text("\n", strip=True) for p in posts)
+
+    for sel in SELECTORS:
+        nodes = soup.select(sel)
+        if not nodes:
+            continue
+        texts = [n.get_text("\n", strip=True) for n in nodes]
+        texts = [t for t in texts if len(t) > 40]
+        if texts:
+            return "\n\n".join(texts)
+
+    # Ничего не нашли — печатаем диагностику, чтобы понять, что отдал форум
+    title = soup.title.get_text(strip=True) if soup.title else "(заголовка нет)"
+    visible = soup.get_text(" ", strip=True)[:200]
+    raise ValueError(
+        f"статус={r.status_code}, HTML={len(r.text)} симв., заголовок='{title}', начало текста: {visible!r}"
+    )
 
 
 def load_hashes() -> dict:
@@ -109,7 +131,7 @@ def update_rules() -> list[str]:
             hashes[title] = h
             changed.append(title)
             print(f"✓ Тема «{title}»: {len(text)} символов")
-            time.sleep(2)  # пауза между запросами, чтобы не злить форум
+            time.sleep(2)
 
     with open(RULES_FILE, "w", encoding="utf-8") as f:
         json.dump(rules, f, ensure_ascii=False, indent=1)
