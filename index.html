@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Правила BR — справочник</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#0e0f13;color:#eef0f4;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+header{padding:18px 16px 10px}
+h1{font-size:22px}
+.sub{color:#8a8f9a;font-size:13px;margin-top:4px}
+main{flex:1;padding:8px 16px 92px;overflow-y:auto}
+.cat{background:#171922;border-radius:16px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;cursor:pointer}
+.cat:active{background:#1e2130}
+.cat .ico{font-size:22px}
+.cat .info{flex:1}
+.cat .name{font-weight:600;font-size:15px}
+.cat .cnt{color:#8a8f9a;font-size:12px;margin-top:2px}
+.cat .arr{color:#565b66}
+.top{background:#171922;border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer}
+.top:active{background:#1e2130}
+.top .t{font-weight:600;font-size:14px}
+.badge{display:inline-block;font-size:10px;color:#9aa3ff;background:#1d2030;border-radius:8px;padding:2px 8px;margin-top:6px}
+.back{display:inline-block;color:#9aa3ff;margin:4px 0 12px;font-size:14px}
+.searchbox{margin:6px 0 12px}
+.searchbox input{width:100%;padding:13px 14px;background:#171922;border:1px solid #262a36;border-radius:14px;color:#eef0f4;font-size:15px;outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{padding:8px 12px;background:#1d2030;border-radius:20px;font-size:13px;color:#c7cbff;cursor:pointer}
+.chip:active{background:#2a2f4a}
+.empty{color:#8a8f9a;text-align:center;padding:30px 10px;font-size:14px;line-height:1.5}
+footer{color:#565b66;font-size:11px;text-align:center;padding:0 20px 100px;line-height:1.5}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#12141c;border-top:1px solid #1e2230;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:12px 0;background:none;border:none;color:#8a8f9a;font-size:12px;cursor:pointer}
+nav button.on{color:#a8b4ff}
+nav .ic{display:block;font-size:20px;margin-bottom:2px}
+</style>
+</head>
+<body>
+<header><h1>Правила BR</h1><div class="sub">Неофициальный фанатский справочник</div></header>
+<main id="view"></main>
+<footer>Все правила принадлежат Black Russia и доступны на официальном форуме.</footer>
+<nav>
+  <button id="tabHome" class="on" onclick="showHome()"><span class="ic">📚</span>Разделы</button>
+  <button id="tabSearch" onclick="showSearch()"><span class="ic">🔍</span>Поиск</button>
+</nav>
+<script>
+var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+
+var SECTIONS = [
+ {i:"📜", n:"Общие правила сервера", t:[
+  {t:"Общие правила серверов", u:"https://forum.blackrussia.online/threads/Общие-правила-серверов.312571/", k:"дм дб мг тк pg db dm mg розыск базовые общие правила"},
+  {t:"Правила обращения в репорт", u:"https://forum.blackrussia.online/threads/Правила-обращения-в-репорт.185205/", k:"репорт жб жалоба обращение"}
+ ]},
+ {i:"🛡", n:"Администрация", t:[
+  {t:"Правила и обязанности администрации", u:"https://forum.blackrussia.online/threads/Правила-и-обязанности-администрации.313084/", k:"админ админы модератор наказание бан мут"}
+ ]},
+ {i:"👑", n:"Лидеры", t:[
+  {t:"Правила и обязанности лидера", u:"https://forum.blackrussia.online/threads/Правила-и-обязанности-лидера.202392/", k:"лидер лидеры фракция организация руководство"}
+ ]},
+ {i:"🏅", n:"Старший состав", t:[
+  {t:"Yellow — правила лидера и старшего состава", u:"https://forum.blackrussia.online/threads/yellow-Правила-для-лидера-и-старшего-состава.16286176/", k:"yellow старший состав зам заместители"}
+ ]},
+ {i:"🎧", n:"Агенты поддержки", t:[
+  {t:"Правила и обязанности агентов поддержки", u:"https://forum.blackrussia.online/threads/Правила-и-обязанности-агентов-поддержки.6310504/", k:"агент агенты поддержка хелпер"}
+ ]},
+ {i:"🏛", n:"Гос. организации", t:[
+  {t:"Общие правила гос. организаций", u:"https://forum.blackrussia.online/threads/Общие-правила-для-государственных-организаций.655011/", k:"гос лспд фд пд армия мэрия розыск склад"},
+  {t:"Правила проведения облав", u:"https://forum.blackrussia.online/threads/Общие-правила-проведения-облав.7546030/", k:"облава облавы наряд спецназ"},
+  {t:"Правила общения в рации департамента", u:"https://forum.blackrussia.online/threads/Правила-общения-в-рации-департамента-d.3353861/", k:"рация департамент рц связь фд"},
+  {t:"Правила переводов между организациями", u:"https://forum.blackrussia.online/threads/Правила-переводов-между-организациями.3353841/", k:"перевод переводы переход"},
+  {t:"Федеральное постановление", u:"https://forum.blackrussia.online/threads/Федеральное-постановление.13116787/", k:"федеральное постановление законы"}
+ ]},
+ {i:"🔫", n:"Криминальные организации (ОПГ)", t:[
+  {t:"Общие правила криминальных организаций", u:"https://forum.blackrussia.online/threads/Общие-правила-криминальных-организаций.3353981/", k:"опг мафия криминал банды капты"},
+  {t:"Правила ограблений и похищений", u:"https://forum.blackrussia.online/threads/Правила-ограблений-и-похищений.29/", k:"ограбление похищение захват людей"},
+  {t:"Правила войны за бизнес", u:"https://forum.blackrussia.online/threads/Правила-войны-за-бизнес.3513350/", k:"война за бизнес вфб бизнесы"},
+  {t:"Правила нападения на военную часть", u:"https://forum.blackrussia.online/threads/Правила-нападения-на-военную-часть.185332/", k:"военка военная часть склад оружия"}
+ ]}
+];
+
+var SYN = [["дм","dm"],["дб","db"],["мг","mg"],["тк","tk"],["оос","ooc"],["оок","ooc"]];
+
+function norm(s){ return s.toLowerCase().replace(/ё/g,"е"); }
+function view(){ return document.getElementById("view"); }
+function tabs(id){
+  document.getElementById("tabHome").className = id==="tabHome" ? "on" : "";
+  document.getElementById("tabSearch").className = id==="tabSearch" ? "on" : "";
+}
+function openTopic(u){
+  if (tg && tg.openLink) { tg.openLink(u); } else { window.open(u, "_blank"); }
+}
+
+function showHome(){
+  tabs("tabHome");
+  var h = "";
+  SECTIONS.forEach(function(s,i){
+    h += '<div class="cat" onclick="showSection('+i+')"><div class="ico">'+s.i+'</div><div class="info"><div class="name">'+s.n+'</div><div class="cnt">'+s.t.length+' тем</div></div><div class="arr">›</div></div>';
+  });
+  view().innerHTML = h;
+}
+
+function showSection(i){
+  var s = SECTIONS[i], h = '<div class="back" onclick="showHome()">‹ Все разделы</div>';
+  s.t.forEach(function(tp){
+    h += '<div class="top" onclick="openTopic(\'' + tp.u + '\')"><div class="t">'+tp.t+'</div><span class="badge">'+s.n+'</span></div>';
+  });
+  view().innerHTML = h;
+}
+
+function showSearch(q){
+  tabs("tabSearch");
+  var h = '<div class="searchbox"><input id="q" type="search" placeholder="Например: дм, облава, рация" value="'+(q||"")+'" oninput="runSearch()"></div>';
+  h += '<div class="chips">';
+  [["ДМ","дм"],["ДБ","дб"],["МГ","мг"],["ТК","тк"],["Облава","облава"],["Склад","склад"],["Розыск","розыск"],["Рация","рация"],["Перевод","перевод"],["Ограбление","ограбление"]].forEach(function(c){
+    h += '<span class="chip" onclick="pick(\''+c[1]+'\')">'+c[0]+'</span>';
+  });
+  h += '</div><div id="res"></div>';
+  view().innerHTML = h;
+  if (q) runSearch();
+}
+
+function pick(w){ document.getElementById("q").value = w; runSearch(); }
+
+function runSearch(){
+  var q = norm(document.getElementById("q").value.trim());
+  var box = document.getElementById("res");
+  if (!q){ box.innerHTML = '<div class="empty">Начни печатать — найду нужную тему правил</div>'; return; }
+  var terms = [q];
+  SYN.forEach(function(p){ if (q.indexOf(p[0]) !== -1) terms.push(p[1]); });
+  var res = [];
+  SECTIONS.forEach(function(s){
+    s.t.forEach(function(tp){
+      var hay = norm(tp.t + " " + tp.k);
+      for (var i=0;i<terms.length;i++){ if (hay.indexOf(terms[i]) !== -1){ res.push({tp:tp, sec:s.n}); break; } }
+    });
+  });
+  if (!res.length){ box.innerHTML = '<div class="empty">Ничего не нашёл. Попробуй другое слово: дм, облава, склад, рация…</div>'; return; }
+  var h = '<div style="color:#8a8f9a;font-size:13px;margin-bottom:8px">Найдено: '+res.length+'</div>';
+  res.forEach(function(r){
+    h += '<div class="top" onclick="openTopic(\'' + r.tp.u + '\')"><div class="t">'+r.tp.t+'</div><span class="badge">'+r.sec+'</span></div>';
+  });
+  box.innerHTML = h;
+}
+
+showHome();
+</script>
+</body>
+</html>
